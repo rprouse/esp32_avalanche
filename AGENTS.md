@@ -196,6 +196,11 @@ include/
 
 - 800x480 landscape, dark theme, 56 px header, 64 px bottom tab bar (big touch targets).
 - Tab order: Weather (default), Hourly, Danger, Problems, Conditions, Details.
+- Tab rotation (`startTabRotation()` in `src/ui/ui.cpp`): an lv_timer cycles the first four tabs
+  every `TAB_ROTATE_SECONDS` (15, 0 = off), with no slide animation. A touch (`display::lastTouchMs()`)
+  pauses it until `TAB_ROTATE_PAUSE_SECONDS` (120) after the last touch; from Conditions/Details it
+  resumes at Weather. Skipped while the screen is off or anything is on `lv_layer_top()` (Wi-Fi
+  dialog, firmware-update overlay). If you reorder tabs, keep the rotating ones first.
 - Hourly tab (`src/ui/hourly_view.*`): the next 16 forecast slots (48 h in 3 h steps) from
   `Weather::hours`. It shows weekday/time, 36 px icons (day/night from the API's `sys.pod`), a
   temperature `lv_line` with values, a dashed freezing line, and snow (white) / rain (blue) bars

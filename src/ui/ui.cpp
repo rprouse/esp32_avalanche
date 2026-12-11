@@ -1,9 +1,11 @@
 #include "ui.h"
 
+#include <Arduino.h>
 #include <cmath>
 #include <lvgl.h>
 #include <time.h>
 
+#include "app_config.h"
 #include "display/display_port.h"
 #include "ui/hourly_view.h"
 #include "ui/logo_icon.h"
@@ -591,6 +593,39 @@ void applyFreshness() {
     }
 }
 
+/**
+ * Cycles Weather -> Hourly -> Danger -> Problems every TAB_ROTATE_SECONDS, so a wall display
+ * shows everything without being touched. Any touch pauses it for TAB_ROTATE_PAUSE_SECONDS
+ * after the last touch. Runs as an lv_timer, so it's in the LVGL task (no lock needed).
+ */
+void startTabRotation(lv_obj_t *tv) {
+    if (TAB_ROTATE_SECONDS <= 0) return;  // disabled
+    lv_timer_create(
+        [](lv_timer_t *t) {
+            constexpr uint32_t kRotateMs = TAB_ROTATE_SECONDS * 1000UL;
+            constexpr uint32_t kPauseMs = TAB_ROTATE_PAUSE_SECONDS * 1000UL;
+            constexpr uint32_t kRotatingTabs = 4;  // Weather, Hourly, Danger, Problems (tab order in build())
+            static uint32_t lastSwitch = millis();
+
+            const uint32_t now = millis();
+            // Don't redraw a dark screen or under a dialog / the firmware-update overlay.
+            if (!display::screenOn() || lv_obj_get_child_count(lv_layer_top()) > 0) return;
+            const uint32_t touched = display::lastTouchMs();  // updated on every touch poll
+            if (touched != 0 && now - touched < kPauseMs) return;
+            // The first switch after a pause comes as soon as the pause ends.
+            const bool afterPause = touched != 0 && static_cast<int32_t>(touched - lastSwitch) > 0;
+            if (!afterPause && now - lastSwitch < kRotateMs) return;
+
+            lv_obj_t *view = static_cast<lv_obj_t *>(lv_timer_get_user_data(t));
+            const uint32_t current = lv_tabview_get_tab_active(view);
+            // From a tab outside the rotation (Conditions, Details), start again at Weather.
+            const uint32_t next = current + 1 < kRotatingTabs ? current + 1 : 0;
+            lv_tabview_set_active(view, next, LV_ANIM_OFF);  // no slide: each frame is a full redraw
+            lastSwitch = now;
+        },
+        1000, tv);
+}
+
 /** Modal "Change Wi-Fi?" dialog, opened by holding the refresh button. */
 void confirmWifiSetup() {
     if (s_wifiSetupCb == nullptr) return;
@@ -820,6 +855,7 @@ void build(const forecast::Forecast &fc) {
     buildHourlyTab(hourlyTab);
     buildDangerSkeleton();
     showForecast(fc);
+    startTabRotation(tv);
 }
 
 void showForecast(const forecast::Forecast &fc) {

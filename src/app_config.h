@@ -85,3 +85,11 @@
 #ifndef SCREEN_WAKE_MINUTES
 #define SCREEN_WAKE_MINUTES 5
 #endif
+
+// Tab rotation (0 = off)
+#ifndef TAB_ROTATE_SECONDS
+#define TAB_ROTATE_SECONDS 15
+#endif
+#ifndef TAB_ROTATE_PAUSE_SECONDS
+#define TAB_ROTATE_PAUSE_SECONDS 120
+#endif
