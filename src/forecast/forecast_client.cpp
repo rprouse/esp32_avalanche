@@ -6,6 +6,7 @@
 #include <time.h>
 
 #include "net/root_ca.h"
+#include "net/tls.h"
 
 namespace forecast {
 namespace {
@@ -345,7 +346,7 @@ bool fetch(double lat, double lon, const char *lang, Forecast &out, String &erro
     }
     const int code = http.GET();
     if (code != HTTP_CODE_OK) {
-        error = code < 0 ? String("HTTP: ") + HTTPClient::errorToString(code) : String("HTTP ") + code;
+        error = net::httpErrorText(code, client);
         http.end();
         return false;
     }

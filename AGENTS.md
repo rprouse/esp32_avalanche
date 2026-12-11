@@ -159,6 +159,7 @@ src/
   weather/moon_phase.cpp      Moon phase (ported from the CYD weather station / Bodmer)
   weather/weather_icons.*     GENERATED LVGL images (git-ignored), see below
   net/root_ca.*               Pinned root CA bundle for all HTTPS hosts
+  net/tls.*                   mbedTLS allocations -> PSRAM; HTTP error text with the real TLS error
   storage/cache.*             LittleFS cache of the last API responses (survives power loss)
 assets/weather-icons/         Source BMP icons (Bodmer, FreeBSD license)
 tools/convert_icons.py        BMP -> LVGL RGB565A8 converter (brightness -> alpha)
@@ -202,7 +203,8 @@ include/
   `lv_line` keeps a pointer to its points, so the point arrays are static. The tab adds ~100 small
   LVGL objects (~28 KB internal heap). With mountain weather, two more rows (freezing level, ridge
   wind arrow + speed) are drawn by **one** object's draw callback (`drawAlpineRows`), not ~50
-  labels/lines: internal RAM is shared with TLS, which needs ~30-40 KB per HTTPS request.
+  labels/lines: internal RAM is tight (LVGL objects, Wi-Fi, lwIP). TLS now allocates from PSRAM
+  (see Known pitfalls), but keep internal RAM use down anyway.
 - Header: mountain logo + "Backcountry" (left), 24 h clock in gold `#FFC857` (centre; an LVGL
   timer that only changes the text once a minute), location + refresh button (right).
   The logo is Material Icons "terrain" (Apache 2.0, `assets/icons/`), mirrored and rasterized to
@@ -230,6 +232,13 @@ include/
 
 ## Known pitfalls
 
+- **"HTTP: connection refused" is usually not the server.** `HTTPClient` reports *any* connect
+  failure that way, including TLS handshake errors. The real cause was mbedTLS running out of
+  internal RAM (`-32512 SSL - Memory allocation failed` in the serial log, a few minutes after
+  boot with ~69 KB internal free): the precompiled framework uses `CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC`.
+  `net::useExternalTlsMemory()` (called first thing in `setup()`) switches mbedTLS to PSRAM at
+  runtime via `mbedtls_platform_set_calloc_free()`, with no IDF rebuild. `net::httpErrorText()`
+  puts the TLS error on screen (e.g. "TLS: SSL - Memory allocation failed").
 - **Wi-Fi + RGB panel drift/flicker**: heavy Wi-Fi traffic competes with the LCD for PSRAM
   bandwidth. Mitigations, in order: keep the bounce buffer; lower PCLK (e.g. 14 MHz) in the
   board conf; do downloads while the UI is idle; as a last resort, use pioarduino's

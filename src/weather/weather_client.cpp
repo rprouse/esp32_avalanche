@@ -4,6 +4,7 @@
 #include <time.h>
 
 #include "net/root_ca.h"
+#include "net/tls.h"
 #include "weather.h"
 #include "weather_icons.h"
 
@@ -28,7 +29,7 @@ bool httpGet(const String &url, String &body, String &error) {
     const int code = http.GET();
     if (code != HTTP_CODE_OK) {
         if (code == 401) error = "invalid API key (HTTP 401)";
-        else error = code < 0 ? String("HTTP: ") + HTTPClient::errorToString(code) : String("HTTP ") + code;
+        else error = net::httpErrorText(code, client);
         http.end();
         return false;
     }

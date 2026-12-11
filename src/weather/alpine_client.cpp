@@ -6,6 +6,7 @@
 
 #include "alpine.h"
 #include "net/root_ca.h"
+#include "net/tls.h"
 
 namespace weather {
 namespace {
@@ -40,7 +41,7 @@ bool httpGet(const String &url, String &body, String &error) {
     }
     const int code = http.GET();
     if (code != HTTP_CODE_OK) {
-        error = code < 0 ? String("HTTP: ") + HTTPClient::errorToString(code) : String("HTTP ") + code;
+        error = net::httpErrorText(code, client);
         http.end();
         return false;
     }
