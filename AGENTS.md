@@ -244,11 +244,18 @@ include/
   `net::useExternalTlsMemory()` (called first thing in `setup()`) switches mbedTLS to PSRAM at
   runtime via `mbedtls_platform_set_calloc_free()`, with no IDF rebuild. `net::httpErrorText()`
   puts the TLS error on screen (e.g. "TLS: SSL - Memory allocation failed").
-- **Wi-Fi + RGB panel drift/flicker**: heavy Wi-Fi traffic competes with the LCD for PSRAM
-  bandwidth. Mitigations, in order: keep the bounce buffer; lower PCLK (e.g. 14 MHz) in the
-  board conf; do downloads while the UI is idle; as a last resort, use pioarduino's
-  `custom_sdkconfig` to enable `CONFIG_SPIRAM_FETCH_INSTRUCTIONS` / `CONFIG_SPIRAM_RODATA`
-  and `CONFIG_LCD_RGB_RESTART_IN_VSYNC` (this triggers a slow full IDF rebuild).
+- **RGB panel tearing during downloads (fixed).** The picture used to "shatter" on every
+  refresh. Cause: with the precompiled framework, flash writes (LittleFS cache saves, OTA)
+  disable the cache, so the bounce-buffer refill ISR can't run, and Wi-Fi/TLS traffic competes
+  for PSRAM. Fix, in `platformio.ini` `custom_sdkconfig`: `CONFIG_SPIRAM_XIP_FROM_PSRAM` (code and
+  rodata run from PSRAM, so flash writes don't stall execution; costs ~2.8 MB of PSRAM, ~4 MB stays
+  free) and `CONFIG_LCD_RGB_ISR_IRAM_SAFE` (`CONFIG_LCD_RGB_RESTART_IN_VSYNC` was already on).
+  Keep the bounce buffer. RGB ISR callbacks must be `IRAM_ATTR` (`onVsync` is). Blanking the
+  backlight during downloads was tried first and rejected: ~8 s of black looks like the display died.
+- **`custom_sdkconfig` builds the framework from ESP-IDF source.** The first build (or any change to
+  it) takes ~15 min; later builds are normal. It needs `default_16MB.csv` in the project root (copied
+  unchanged from the Arduino framework; the hybrid build doesn't find the framework's copy). It
+  generates `sdkconfig.*`, `managed_components/` and `.dummy/` (git-ignored).
 - Changing `ARDUINO_USB_CDC_ON_BOOT` or partitions: do a full erase (`pio run -t erase`) first.
 - Backlight is on/off only (EXIO2); there is no brightness control. `display::setScreenOn()` /
   `screen_schedule` turn it off from `SCREEN_OFF_HOUR` to `SCREEN_ON_HOUR` (default 23 to 6). The
@@ -380,7 +387,7 @@ Only the Wi-Fi SSID/password can be set on the device; everything else stays in 
   `lv_layer_top()` that swallows touches. Progress updates are throttled to 2 % steps (each redraws the
   whole frame). On failure the overlay closes itself after 6 s.
 - While `ota::active()`, the updater skips downloads. Expect possible brief display flicker during the
-  upload: flash writes stall PSRAM access (see the Wi-Fi + RGB pitfall).
+  upload (the `custom_sdkconfig` fix should reduce it; not yet tested with OTA, see Known pitfalls).
 
 ## Stale forecast warning (`applyFreshness()` in `src/ui/ui.cpp`)
 
