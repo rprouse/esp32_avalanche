@@ -96,3 +96,8 @@
 #define SCREEN_OFF_HOUR      23
 #define SCREEN_ON_HOUR       6
 #define SCREEN_WAKE_MINUTES  5
+
+// Cycle through the Weather, Hourly, Danger and Problems tabs every TAB_ROTATE_SECONDS
+// (0 = off). Touching the screen pauses it until TAB_ROTATE_PAUSE_SECONDS after the last touch.
+#define TAB_ROTATE_SECONDS        15
+#define TAB_ROTATE_PAUSE_SECONDS  120

@@ -4,6 +4,7 @@
 #include "app/screen_schedule.h"
 #include "app/updater.h"
 #include "app/wifi_setup.h"
+#include "net/tls.h"
 #include "net/wifi_creds.h"
 #include "app_config.h"
 #include "display/display_port.h"
@@ -16,6 +17,7 @@ void setup() {
     Serial.println();
     Serial.println("=== Avalanche forecast display ===");
     Serial.printf("PSRAM: %u bytes, free heap: %u bytes\n", (unsigned)ESP.getPsramSize(), (unsigned)ESP.getFreeHeap());
+    net::useExternalTlsMemory();  // HTTPS buffers in PSRAM; internal RAM is too tight for them
 
     if (!display::begin()) {
         Serial.println("Display init FAILED - halting");
@@ -54,7 +56,8 @@ void loop() {
     static uint32_t last = 0;
     if (millis() - last > 60000) {
         last = millis();
-        Serial.printf("heap free: %u  psram free: %u\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getFreePsram());
+        Serial.printf("heap free: %u  largest block: %u  psram free: %u\n", (unsigned)ESP.getFreeHeap(),
+                      (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getFreePsram());
     }
     delay(100);
 }
