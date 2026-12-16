@@ -166,6 +166,7 @@ tools/convert_icons.py        BMP -> LVGL RGB565A8 converter (brightness -> alph
 tools/pio_generate_icons.py   PlatformIO pre-build hook that runs the converter when stale
 tools/make_logo.py            SVG (assets/icons/terrain.svg) -> A8 logo (src/ui/logo_icon.c)
 tools/pio_ota.py              PlatformIO pre-script: espota + password from config.h for network upload ports
+tools/case/case.py            3D-printable enclosure + desk stand (build123d), see "Enclosure"
 include/
   lv_conf.h, esp_panel_board_custom_conf.h
   config.sample.h             template for config.h (committed)
@@ -328,7 +329,7 @@ include/
   Fetched with the weather (every `WEATHER_REFRESH_MINUTES`), independent of the OpenWeatherMap key.
   `ALPINE_WEATHER 0` disables it; `ALPINE_MODEL` (default `gem_seamless`) picks the model.
 - GEM has no `freezing_level_height` (all null), so `freezingLevel()` computes it: the highest
-  height where temperature drops through 0 �C going up, interpolated between the ground (grid
+  height where temperature drops through 0 °C going up, interpolated between the ground (grid
   `elevation`, `temperature_2m`) and the pressure levels above it. When it's already freezing at
   the ground it's shown as `<1000` (the grid height, ~1018 m at Fernie). Checked against ICON/GFS
   freezing levels: within ~100 m.
@@ -435,6 +436,31 @@ no pop-ups and nothing hidden.
   instead of "Updated 18:57". If Wi-Fi is down, the Danger footer says
   "Offline - showing saved forecast". The forecast's own issued time shows how old it is.
 - To clear the cache: `pio run -t erase` (erases all flash), or delete the files from code.
+
+## Enclosure (`tools/case/`)
+
+- Parametric CAD in Python with **build123d** (code, not a GUI file, so it can be edited and diffed).
+  Python venv in `tools/case/.venv` on **Python 3.12** (build123d/OCP had no 3.14 wheels):
+  `uv venv --python 3.12 .venv; uv pip install --python .venv -r requirements.txt`, then
+  `.venv\Scripts\python case.py [--check] [--preview]`. Output (STL + STEP) goes to `tools/case/out/`
+  (git-ignored). `--check` loads Waveshare's board STEP (`BOARD_STEP` env var, defaults to the vendor
+  repo copy) and reports any overlap between the case and the board.
+- Parts: `bezel` (front frame, print face down), `back` (shell, print back down), `stand` (cradle, 15°
+  tilt, print base down). **The glass lies on top of the flat bezel face**; the metal frame and PCB go
+  through the bezel opening. Four M3 screws through the back shell into the board's 8 mm F-F standoffs
+  (126.2 x 65.65 mm) clamp the bezel between the glass and the back shell; there are no snaps.
+- The USB-C cable exits the **left** side through a hole split by the bezel/back seam, so a cable with
+  the plug already inserted can be laid in before closing.
+- **The vendor repo's STEP/PDF/DWG are the non-touch version** (`ESP32-S3-LCD-7`, 164 x 97 mm). The
+  touch version has the same frame and PCB behind a larger cover glass, **192.96 x 110.76 mm**; its
+  drawing is an image under "Dimensions" on docs.waveshare.com. `--check` adds that glass itself.
+- Case 200 x 120 mm outside. The 172 x 105.3 mm opening is 5 mm above centre to leave room for the stand
+  lip below the glass. z = 0 is the bezel face, i.e. the back of the glass.
+  Both parts are hollow: 2.35 mm outer walls and a 3 mm bezel face.
+- With the UI upright the PCB is upside down: USB-C ports face **left** (seen from the front), socket
+  faces 40 mm from the left edge of the glass. The lit area is 13.04 mm from the bottom edge of the
+  glass and 11.00 mm from the top. The frame isn't centred on the glass; its offset (`FRAME_DX/DY`) is
+  derived, not dimensioned by Waveshare, so the screw holes are oversized (4 mm).
 
 ## Roadmap / next steps
 
