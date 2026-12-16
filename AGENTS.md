@@ -443,14 +443,20 @@ no pop-ups and nothing hidden.
   (git-ignored). `--check` loads Waveshare's board STEP (`BOARD_STEP` env var, defaults to the vendor
   repo copy) and reports any overlap between the case and the board.
 - Parts: `bezel` (front frame, print face down), `back` (shell, print back down), `stand` (cradle, 15°
-  tilt, print base down). No supports needed. The back shell screws into the board's four 8 mm F-F
-  standoffs (M3 PEM nuts in the panel tabs at 126.2 x 65.65 mm); the bezel snaps onto a 4 mm lip.
-- The USB-C cable exits the **left** side through a hole split by the bezel/back seam (cable centre
-  9.7 mm behind the glass), so a cable with the plug already inserted can be laid in before closing.
-- Board facts from the STEP: in the case frame the STEP is rotated +90° about X and shifted
-  (`STEP_SHIFT`). With the UI upright the USB-C ports face **left** and the wide (6.3 mm) black border is
-  at the top. The STEP shows the socket faces ~26 mm from the left edge of the glass; a hand
-  measurement said 40 mm. `PORT_FROM_LEFT` sets it, and the left wall moves out if the plug needs room.
+  tilt, print base down). **The glass lies on top of the flat bezel face**; the metal frame and PCB go
+  through the bezel opening. Four M3 screws through the back shell into the board's 8 mm F-F standoffs
+  (126.2 x 65.65 mm) clamp the bezel between the glass and the back shell; there are no snaps.
+- The USB-C cable exits the **left** side through a hole split by the bezel/back seam, so a cable with
+  the plug already inserted can be laid in before closing.
+- **The vendor repo's STEP/PDF/DWG are the non-touch version** (`ESP32-S3-LCD-7`, 164 x 97 mm). The
+  touch version has the same frame and PCB behind a larger cover glass, **192.96 x 110.76 mm**; its
+  drawing is an image under "Dimensions" on docs.waveshare.com. `--check` adds that glass itself.
+- Case 200 x 120 mm outside. The 172 x 105.3 mm opening is 5 mm above centre to leave room for the stand
+  lip below the glass. z = 0 is the bezel face, i.e. the back of the glass.
+- With the UI upright the PCB is upside down: USB-C ports face **left** (seen from the front), socket
+  faces 40 mm from the left edge of the glass. The lit area is 13.04 mm from the bottom edge of the
+  glass and 11.00 mm from the top. The frame isn't centred on the glass; its offset (`FRAME_DX/DY`) is
+  derived, not dimensioned by Waveshare, so the screw holes are oversized (4 mm).
 
 ## Roadmap / next steps
 
