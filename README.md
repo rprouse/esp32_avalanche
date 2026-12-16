@@ -67,6 +67,8 @@ Change the network name with `OTA_HOSTNAME`. Serial monitoring still needs the U
 - The screen turns off overnight (default 23:00-06:00); touch it to wake it for a few minutes.
 - The refresh button in the header downloads both reports immediately. The Danger tab footer shows when
   the avalanche forecast was issued and last updated.
+- The display cycles through the first four tabs, waiting two minutes after a touch. The pause button at
+  the right of the header stops the cycling until you press play.
 
 See [AGENTS.md](AGENTS.md) for hardware details, architecture, pitfalls and the roadmap.
 

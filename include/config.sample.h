@@ -99,5 +99,6 @@
 
 // Cycle through the Weather, Hourly, Danger and Problems tabs every TAB_ROTATE_SECONDS
 // (0 = off). Touching the screen pauses it until TAB_ROTATE_PAUSE_SECONDS after the last touch.
+// The pause button in the header stops it until play is pressed.
 #define TAB_ROTATE_SECONDS        15
 #define TAB_ROTATE_PAUSE_SECONDS  120
