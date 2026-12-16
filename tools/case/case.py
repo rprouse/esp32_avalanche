@@ -68,12 +68,11 @@ CABLE_Z = -9.0                 # cable centre behind the back of the glass = the
 
 # ---------------------------------------------------------------- case
 CASE_W, CASE_H = 200.0, 120.0  # outside
-HOLE_W, HOLE_H = 172.0, 105.3  # opening for the frame and PCB, through bezel and back shell
+HOLE_W, HOLE_H = 172.0, 105.3  # opening in the bezel face for the frame and PCB
 HOLE_DY = 5.0                  # opening above the case centre: leaves room for the stand lip
 R_OUT = 8.0                    # outer corner radius (xy)
-PLUG_RELIEF_X = -93.0          # the opening is extended left to here around the plug
-PLUG_RELIEF_H = 18.0
-PLUG_RELIEF_Z = -4.5           # front end of the plug relief in the bezel
+WALL = CASE_H / 2 - (HOLE_DY + HOLE_H / 2)  # 2.35: the top wall is flush with the opening's edge
+FACE_T = 3.0                   # bezel face the glass rests on
 BACK_T = 2.4
 BACK_CLR = 1.0                 # tallest part to inner back wall
 SEAM = CABLE_Z
@@ -103,6 +102,8 @@ plug_end_x = -GLASS_W / 2 + PORT_FROM_LEFT - PLUG_LEN
 OX0, OX1, OY0, OY1 = -CASE_W / 2, CASE_W / 2, -CASE_H / 2, CASE_H / 2
 HX0, HX1 = -HOLE_W / 2, HOLE_W / 2
 HY0, HY1 = HOLE_DY - HOLE_H / 2, HOLE_DY + HOLE_H / 2
+IX0, IX1, IY0, IY1 = OX0 + WALL, OX1 - WALL, OY0 + WALL, OY1 - WALL  # hollow inside
+R_IN = R_OUT - WALL
 Z_FRONT = 0.0
 Z_BACK_IN = BOARD_BACK_Z - BACK_CLR
 Z_BACK = Z_BACK_IN - BACK_T
@@ -127,30 +128,25 @@ def cyl_z(x, y, r, z0, z1) -> Part:
 
 
 def cable_hole() -> Part:
-    return cyl_x(CABLE_Y, CABLE_Z, CABLE_HOLE_D / 2, OX0 - 1, PLUG_RELIEF_X + 1)
-
-
-def plug_relief(z0, z1) -> Part:
-    return box(PLUG_RELIEF_X, HX0 + 1, CABLE_Y - PLUG_RELIEF_H / 2, CABLE_Y + PLUG_RELIEF_H / 2, z0, z1)
+    return cyl_x(CABLE_Y, CABLE_Z, CABLE_HOLE_D / 2, OX0 - 1, IX0 + 1)
 
 
 def make_bezel() -> Part:
     part = rbox(OX0, OX1, OY0, OY1, SEAM, Z_FRONT, R_OUT)
+    part -= rbox(IX0, IX1, IY0, IY1, SEAM - 1, Z_FRONT - FACE_T, R_IN)
     part -= box(HX0, HX1, HY0, HY1, SEAM - 1, Z_FRONT + 1)
     # rabbet for the back shell lip
     g = LIP_T + FIT
-    part -= box(HX0 - g, HX1 + g, HY0 - g, HY1 + g, SEAM - 1, SEAM + LIP_H + FIT)
-    part -= plug_relief(SEAM - 1, PLUG_RELIEF_Z)
+    part -= rbox(IX0 - g, IX1 + g, IY0 - g, IY1 + g, SEAM - 1, SEAM + LIP_H + FIT, R_IN + g)
     part -= cable_hole()
     return part
 
 
 def make_back() -> Part:
     part = rbox(OX0, OX1, OY0, OY1, Z_BACK, SEAM, R_OUT)
-    lip = box(HX0 - LIP_T, HX1 + LIP_T, HY0 - LIP_T, HY1 + LIP_T, SEAM - 0.01, SEAM + LIP_H)
-    part += lip
-    part -= box(HX0, HX1, HY0, HY1, Z_BACK_IN, SEAM + LIP_H + 1)
-    part -= plug_relief(Z_BACK_IN, SEAM + LIP_H + 1)
+    part += rbox(IX0 - LIP_T, IX1 + LIP_T, IY0 - LIP_T, IY1 + LIP_T, SEAM - 0.01, SEAM + LIP_H,
+                 R_IN + LIP_T)
+    part -= rbox(IX0, IX1, IY0, IY1, Z_BACK_IN, SEAM + LIP_H + 1, R_IN)
     # screw bosses up to the standoff ends
     cb_depth = (BOSS_TOP - Z_BACK) - (SCREW_LEN - SCREW_ENGAGE)
     for x, y in TAB_XY:
@@ -165,7 +161,10 @@ def make_back() -> Part:
             part -= Pos(x, yc, Z_BACK + BACK_T / 2) * extrude(
                 Pos(0, 0, -BACK_T) * RectangleRounded(2.6, 14.0, 1.29), amount=2 * BACK_T)
             x += 6.0
+    # cable notch: the hole plus a slot through the lip, open toward the bezel
     part -= cable_hole()
+    part -= box(OX0 - 1, IX0 + 1, CABLE_Y - CABLE_HOLE_D / 2, CABLE_Y + CABLE_HOLE_D / 2,
+                CABLE_Z, SEAM + LIP_H + 1)
     return part
 
 
@@ -320,7 +319,7 @@ def main() -> int:
         print(f"{name}: {bb.size.X:.1f} x {bb.size.Y:.1f} x {bb.size.Z:.1f} mm, "
               f"{p.volume / 1000:.1f} cm^3 (~{p.volume / 1000 * 1.24:.0f} g PLA solid)")
     print(f"case outside: {OX1 - OX0:.1f} x {OY1 - OY0:.1f} x {Z_FRONT - Z_BACK:.1f} mm; "
-          f"plug end at x={plug_end_x:.1f}, plug space ends at x={PLUG_RELIEF_X:.1f}; "
+          f"plug end at x={plug_end_x:.1f}, inside of left wall x={IX0:.1f}, walls {WALL:.2f}; "
           f"screw counterbore {(BOSS_TOP - Z_BACK) - (SCREW_LEN - SCREW_ENGAGE):.1f} mm")
     rc = 0
     if args.check:

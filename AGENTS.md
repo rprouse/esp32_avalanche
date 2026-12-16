@@ -453,6 +453,7 @@ no pop-ups and nothing hidden.
   drawing is an image under "Dimensions" on docs.waveshare.com. `--check` adds that glass itself.
 - Case 200 x 120 mm outside. The 172 x 105.3 mm opening is 5 mm above centre to leave room for the stand
   lip below the glass. z = 0 is the bezel face, i.e. the back of the glass.
+  Both parts are hollow: 2.35 mm outer walls and a 3 mm bezel face.
 - With the UI upright the PCB is upside down: USB-C ports face **left** (seen from the front), socket
   faces 40 mm from the left edge of the glass. The lit area is 13.04 mm from the bottom edge of the
   glass and 11.00 mm from the top. The frame isn't centred on the glass; its offset (`FRAME_DX/DY`) is
