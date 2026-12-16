@@ -58,6 +58,8 @@ lv_obj_t *s_statusLabel = nullptr;
 lv_obj_t *s_dangerTab = nullptr;
 lv_obj_t *s_dangerGrid = nullptr;  // rebuilt on each forecast; the footer below it is persistent
 lv_obj_t *s_refreshBtn = nullptr;
+bool s_rotationPaused = false;     // play/pause button: true = tabs change only by hand
+uint32_t s_rotationResumedMs = 0;  // when play was last pressed (0 = never)
 void (*s_refreshCb)() = nullptr;
 void (*s_wifiSetupCb)() = nullptr;
 constexpr uint32_t kWifiHoldMs = 3000;
@@ -118,6 +120,25 @@ void styleDangerCell(lv_obj_t *cell, Danger d) {
     lv_obj_t *label = lv_obj_get_child(cell, 0);
     lv_label_set_text(label, forecast::dangerName(d));
     lv_obj_set_style_text_color(label, lv_color_hex(forecast::dangerTextColor(d)), 0);
+}
+
+/** Round, transparent icon button for the right side of the header. The icon is child 0. */
+lv_obj_t *makeHeaderButton(lv_obj_t *header, const char *symbol, int32_t size, int32_t xOfs) {
+    lv_obj_t *btn = lv_button_create(header);
+    lv_obj_set_size(btn, size, size);
+    lv_obj_align(btn, LV_ALIGN_RIGHT_MID, xOfs, 0);
+    lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(0x2A3A4D), LV_STATE_PRESSED);
+    lv_obj_set_style_shadow_width(btn, 0, 0);
+    lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_text_color(btn, lv_color_white(), 0);
+    lv_obj_set_style_text_color(btn, lv_color_hex(0x55606C), LV_STATE_DISABLED);
+    lv_obj_set_style_text_font(btn, &lv_font_montserrat_24, 0);
+    lv_obj_t *icon = lv_label_create(btn);
+    lv_label_set_text(icon, symbol);
+    lv_obj_center(icon);
+    return btn;
 }
 
 // ---------------------------------------------------------------- Danger tab
@@ -596,7 +617,8 @@ void applyFreshness() {
 /**
  * Cycles Weather -> Hourly -> Danger -> Problems every TAB_ROTATE_SECONDS, so a wall display
  * shows everything without being touched. Any touch pauses it for TAB_ROTATE_PAUSE_SECONDS
- * after the last touch. Runs as an lv_timer, so it's in the LVGL task (no lock needed).
+ * after the last touch; the header's pause button stops it until play is pressed.
+ * Runs as an lv_timer, so it's in the LVGL task (no lock needed).
  */
 void startTabRotation(lv_obj_t *tv) {
     if (TAB_ROTATE_SECONDS <= 0) return;  // disabled
@@ -606,12 +628,18 @@ void startTabRotation(lv_obj_t *tv) {
             constexpr uint32_t kPauseMs = TAB_ROTATE_PAUSE_SECONDS * 1000UL;
             constexpr uint32_t kRotatingTabs = 4;  // Weather, Hourly, Danger, Problems (tab order in build())
             static uint32_t lastSwitch = millis();
+            static uint32_t resumeSeen = 0;
 
+            if (s_rotationPaused) return;
             const uint32_t now = millis();
+            // Play was pressed: the current tab gets a full turn, then rotation continues.
+            if (resumeSeen != s_rotationResumedMs) lastSwitch = resumeSeen = s_rotationResumedMs;
             // Don't redraw a dark screen or under a dialog / the firmware-update overlay.
             if (!display::screenOn() || lv_obj_get_child_count(lv_layer_top()) > 0) return;
             const uint32_t touched = display::lastTouchMs();  // updated on every touch poll
-            if (touched != 0 && now - touched < kPauseMs) return;
+            // The tap on play is itself a touch, but it must not start the touch pause.
+            const bool tapOnPlay = resumeSeen != 0 && static_cast<int32_t>(touched - resumeSeen) <= 0;
+            if (touched != 0 && !tapOnPlay && now - touched < kPauseMs) return;
             // The first switch after a pause comes as soon as the pause ends.
             const bool afterPause = touched != 0 && static_cast<int32_t>(touched - lastSwitch) > 0;
             if (!afterPause && now - lastSwitch < kRotateMs) return;
@@ -779,22 +807,10 @@ void build(const forecast::Forecast &fc) {
         },
         1000, clock);
 
-    // Refresh button (far right), location to its left.
-    constexpr int32_t kRefreshSize = 48;
-    s_refreshBtn = lv_button_create(header);
-    lv_obj_set_size(s_refreshBtn, kRefreshSize, kRefreshSize);
-    lv_obj_align(s_refreshBtn, LV_ALIGN_RIGHT_MID, 8, 0);
-    lv_obj_set_style_bg_opa(s_refreshBtn, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_bg_opa(s_refreshBtn, LV_OPA_COVER, LV_STATE_PRESSED);
-    lv_obj_set_style_bg_color(s_refreshBtn, lv_color_hex(0x2A3A4D), LV_STATE_PRESSED);
-    lv_obj_set_style_shadow_width(s_refreshBtn, 0, 0);
-    lv_obj_set_style_radius(s_refreshBtn, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_text_color(s_refreshBtn, lv_color_white(), 0);
-    lv_obj_set_style_text_color(s_refreshBtn, lv_color_hex(0x55606C), LV_STATE_DISABLED);
-    lv_obj_set_style_text_font(s_refreshBtn, &lv_font_montserrat_24, 0);
-    lv_obj_t *icon = lv_label_create(s_refreshBtn);
-    lv_label_set_text(icon, LV_SYMBOL_REFRESH);
-    lv_obj_center(icon);
+    // Right side: location, refresh, play/pause (only when tab rotation is enabled).
+    constexpr int32_t kButtonSize = 48;
+    constexpr int32_t kRotateBtnW = TAB_ROTATE_SECONDS > 0 ? kButtonSize : 0;
+    s_refreshBtn = makeHeaderButton(header, LV_SYMBOL_REFRESH, kButtonSize, 8 - kRotateBtnW);
     // Tap = refresh. Hold for kWifiHoldMs = "Change Wi-Fi?" (SHORT_CLICKED isn't sent after a long press).
     lv_obj_add_event_cb(
         s_refreshBtn,
@@ -818,8 +834,22 @@ void build(const forecast::Forecast &fc) {
         },
         LV_EVENT_ALL, nullptr);
 
+    if (TAB_ROTATE_SECONDS > 0) {
+        // Shows the action a tap performs: pause while rotating, play while paused.
+        lv_obj_t *rotateBtn = makeHeaderButton(header, LV_SYMBOL_PAUSE, kButtonSize, 8);
+        lv_obj_add_event_cb(
+            rotateBtn,
+            [](lv_event_t *e) {
+                s_rotationPaused = !s_rotationPaused;
+                if (!s_rotationPaused) s_rotationResumedMs = millis();
+                lv_obj_t *btn = static_cast<lv_obj_t *>(lv_event_get_current_target(e));
+                lv_label_set_text(lv_obj_get_child(btn, 0), s_rotationPaused ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE);
+            },
+            LV_EVENT_CLICKED, nullptr);
+    }
+
     s_regionLabel = makeLabel(header, "", &lv_font_montserrat_24, kAccentColor);
-    lv_obj_align(s_regionLabel, LV_ALIGN_RIGHT_MID, -(kRefreshSize + 4), 0);
+    lv_obj_align(s_regionLabel, LV_ALIGN_RIGHT_MID, -(kButtonSize + kRotateBtnW + 4), 0);
     s_warnIcon = makeLabel(header, LV_SYMBOL_WARNING, &lv_font_montserrat_24, kWarnColor);
     lv_obj_add_flag(s_warnIcon, LV_OBJ_FLAG_HIDDEN);
 
