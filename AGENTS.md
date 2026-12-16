@@ -201,7 +201,10 @@ include/
   every `TAB_ROTATE_SECONDS` (15, 0 = off), with no slide animation. A touch (`display::lastTouchMs()`)
   pauses it until `TAB_ROTATE_PAUSE_SECONDS` (120) after the last touch; from Conditions/Details it
   resumes at Weather. Skipped while the screen is off or anything is on `lv_layer_top()` (Wi-Fi
-  dialog, firmware-update overlay). If you reorder tabs, keep the rotating ones first.
+  dialog, firmware-update overlay). The header's play/pause button (hidden when `TAB_ROTATE_SECONDS`
+  is 0) stops rotation until play is pressed, regardless of touches; play resumes after one normal
+  interval, without the touch pause. The state isn't saved: it's rotating after a restart. If you
+  reorder tabs, keep the rotating ones first.
 - Hourly tab (`src/ui/hourly_view.*`): the next 16 forecast slots (48 h in 3 h steps) from
   `Weather::hours`. It shows weekday/time, 36 px icons (day/night from the API's `sys.pod`), a
   temperature `lv_line` with values, a dashed freezing line, and snow (white) / rain (blue) bars
@@ -212,7 +215,7 @@ include/
   labels/lines: internal RAM is tight (LVGL objects, Wi-Fi, lwIP). TLS now allocates from PSRAM
   (see Known pitfalls), but keep internal RAM use down anyway.
 - Header: mountain logo + "Backcountry" (left), 24 h clock in gold `#FFC857` (centre; an LVGL
-  timer that only changes the text once a minute), location + refresh button (right).
+  timer that only changes the text once a minute), location + refresh + play/pause buttons (right).
   The logo is Material Icons "terrain" (Apache 2.0, `assets/icons/`), mirrored and rasterized to
   an A8 image by `tools/make_logo.py` (output `src/ui/logo_icon.c` is small and committed;
   re-run the script after changing the SVG). A8 images are drawn in the `image_recolor` colour.
